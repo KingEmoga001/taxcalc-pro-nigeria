@@ -79,7 +79,7 @@ interface CalculatorSectionProps {
 
 function CalculatorSection({ onSave, toast }: CalculatorSectionProps) {
   const [type, setType] = useState('ind');
-  const [formData, setFormData] = useState({ salary: 0, rent: 0, other: 0, pension: 0, nhf: 0, nhis: 0, taxPaid: 0, turnover: 0, profit: 0 });
+  const [formData, setFormData] = useState({ salary: 0, rent: 0, other: 0, pension: 0, taxPaid: 0, turnover: 0, profit: 0 });
   const [results, setResults] = useState<any>(null);
 
   const calculate = () => {
@@ -87,25 +87,25 @@ function CalculatorSection({ onSave, toast }: CalculatorSectionProps) {
     if (type === 'ind') {
       const gross = (formData.salary * 12) + formData.other;
       const rentRelief = Math.min(formData.rent * 0.2, 500000);
-      const statDeductions = (formData.pension + formData.nhf + formData.nhis) * 12;
+      const statDeductions = formData.pension * 12;
       const taxable = Math.max(0, gross - statDeductions - rentRelief);
       const bands = [{m: 800000, r: 0}, {m: 3000000, r: 0.15}, {m: 12000000, r: 0.18}, {m: 25000000, r: 0.21}, {m: 50000000, r: 0.23}, {m: Infinity, r: 0.25}];
       let tax = 0, rem = taxable, prev = 0;
-      let breakdown = [];
-      for(let b of bands) {
-        let bandLimit = b.m === Infinity ? rem : Math.min(rem, b.m - prev);
+      const breakdown = [];
+      for(const b of bands) {
+        const bandLimit = b.m === Infinity ? rem : Math.min(rem, b.m - prev);
         if (bandLimit > 0) {
-          breakdown.push({ label: `On first ${prev === 0 ? '' : prev.toLocaleString() + '-'}₦${b.m === Infinity ? 'Above' : b.m.toLocaleString()} @ ${b.r*100}%`, val: bandLimit * b.r });
+          breakdown.push({ label: `On first ${prev === 0 ? '' : prev.toLocaleString() + '-'}₦${b.m === Infinity ? 'Above' : b.m.toLocaleString()} @ ${b.r*100}%`, val: Math.round(bandLimit * b.r) });
           tax += bandLimit * b.r;
           rem -= bandLimit;
         }
         prev = b.m;
       }
-      output = { tax, net: tax - formData.taxPaid, type: 'Individual PIT', taxable, breakdown, stats: { gross, rentRelief, statDeductions } };
+      output = { tax: Math.round(tax), net: Math.round(tax - formData.taxPaid), type: 'Individual PIT', taxable, breakdown, stats: { gross, rentRelief, statDeductions } };
     } else {
       const isSmall = formData.turnover <= 50000000;
-      const cit = isSmall ? 0 : formData.profit * 0.3;
-      const devLevy = formData.profit * 0.04;
+      const cit = isSmall ? 0 : Math.round(formData.profit * 0.3);
+      const devLevy = Math.round(formData.profit * 0.04);
       output = { tax: cit + devLevy, net: cit + devLevy, type: isSmall ? 'Small Company (CIT 0%)' : 'Large Company (CIT 30%)', taxable: formData.profit, breakdown: [{label: 'Corporate Income Tax', val: cit}, {label: 'Education/Dev Levy (4%)', val: devLevy}] };
     }
     setResults(output);
@@ -124,7 +124,7 @@ function CalculatorSection({ onSave, toast }: CalculatorSectionProps) {
               <InputField label="Monthly Gross Salary" val={formData.salary} onChange={v => setFormData({...formData, salary: v})} />
               <InputField label="Annual Rent Paid" val={formData.rent} onChange={v => setFormData({...formData, rent: v})} />
               <InputField label="Other Annual Taxable Income" val={formData.other} onChange={v => setFormData({...formData, other: v})} />
-              <InputField label="Monthly Pension/NHF/NHIS" val={formData.pension + formData.nhf + formData.nhis} onChange={v => setFormData({...formData, pension: v/3})} />
+              <InputField label="Monthly Pension/NHF/NHIS" val={formData.pension} onChange={v => setFormData({...formData, pension: v})} />
               <InputField label="Total PAYE Paid" val={formData.taxPaid} onChange={v => setFormData({...formData, taxPaid: v})} />
             </>
           ) : (
@@ -187,26 +187,22 @@ function DashboardSection({ history, setHistory }: DashboardSectionProps) {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl border dark:border-slate-800 p-6 md:p-8">
       <h2 className="text-2xl font-black mb-8">Saved Scenarios</h2>
-      {history.length === 0 ? (
-        <p className="text-slate-500 text-center py-12">No saved scenarios yet. Calculate and save your first tax scenario!</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {history.map(h => (
-            <div key={h.id} className="p-6 border dark:border-slate-800 rounded-2xl">
-              <div className="flex justify-between items-start mb-4">
-                <p className="text-2xl font-black text-green-700">₦{h.tax.toLocaleString()}</p>
-                <button onClick={() => deleteRecord(h.id)} className="text-red-400 hover:text-red-600 p-2"><Trash2 size={18}/></button>
-              </div>
-              <p className="text-xs font-black uppercase text-slate-400">{h.type} • {h.date}</p>
-              {h.breakdown && h.breakdown.length > 0 && (
-                <div className="mt-4 text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-800 p-3 rounded-lg">
-                   {h.breakdown.map((b: any, i: number) => <p key={i} className="truncate">{b.label}: ₦{b.val.toLocaleString()}</p>)}
-                </div>
-              )}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {history.map(h => (
+          <div key={h.id} className="p-6 border dark:border-slate-800 rounded-2xl">
+            <div className="flex justify-between items-start mb-4">
+              <p className="text-2xl font-black text-green-700">₦{h.tax.toLocaleString()}</p>
+              <button onClick={() => deleteRecord(h.id)} className="text-red-400 hover:text-red-600 p-2"><Trash2 size={18}/></button>
             </div>
-          ))}
-        </div>
-      )}
+            <p className="text-xs font-black uppercase text-slate-400">{h.type} • {h.date}</p>
+            {h.breakdown && h.breakdown.length > 0 && (
+              <div className="mt-4 text-[10px] text-slate-500 bg-slate-50 dark:bg-slate-800 p-3 rounded-lg">
+                 {h.breakdown.map((b: any, i: number) => <p key={i} className="truncate">{b.label}: ₦{b.val.toLocaleString()}</p>)}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -219,33 +215,20 @@ interface InputFieldProps {
 
 function InputField({ label, val, onChange }: InputFieldProps) {
   const [displayValue, setDisplayValue] = useState(val.toString());
-  
-  useEffect(() => { 
-    setDisplayValue(val === 0 ? "" : val.toLocaleString()); 
-  }, [val]);
-  
+  useEffect(() => { setDisplayValue(val === 0 ? "" : val.toLocaleString()); }, [val]);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawValue = e.target.value.replace(/,/g, '');
-    if (rawValue === "") { 
-      setDisplayValue(""); 
-      onChange(0); 
-    }
+    if (rawValue === "") { setDisplayValue(""); onChange(0); }
     else if (!isNaN(Number(rawValue))) { 
-      setDisplayValue(Number(rawValue).toLocaleString()); 
-      onChange(Number(rawValue)); 
+      const intVal = parseInt(rawValue, 10);
+      setDisplayValue(intVal.toLocaleString()); 
+      onChange(intVal); 
     }
   };
-  
   return (
     <div className="w-full">
       <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">{label}</label>
-      <input 
-        type="text" 
-        value={displayValue} 
-        onChange={handleChange} 
-        className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl p-3 font-semibold mt-1 transition-all focus:ring-2 focus:ring-green-600 outline-none" 
-        placeholder="0" 
-      />
+      <input type="text" value={displayValue} onChange={handleChange} className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-xl p-3 font-semibold mt-1 transition-all focus:ring-2 focus:ring-green-600 outline-none" placeholder="0" />
     </div>
   );
 }
